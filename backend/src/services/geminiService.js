@@ -1,6 +1,17 @@
 import { GoogleGenAI, Type } from '@google/genai';
+import '../config/env.js';
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+let ai;
+
+function getAI() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error('GEMINI_API_KEY must be configured to use document extraction.');
+  }
+
+  ai ??= new GoogleGenAI({ apiKey });
+  return ai;
+}
 
 export async function extractDocumentInfo(fileBuffer, mimeType) {
   const base64File = fileBuffer.toString('base64');
@@ -11,7 +22,7 @@ export async function extractDocumentInfo(fileBuffer, mimeType) {
     e o nome do titular/responsável ou empresa, se houver.
   `;
 
-  const response = await ai.models.generateContent({
+  const response = await getAI().models.generateContent({
     model: 'gemini-2.5-flash',
     contents: [
       {
