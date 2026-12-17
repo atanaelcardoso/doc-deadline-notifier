@@ -1,0 +1,34 @@
+import axios from 'axios';
+
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3001/api/documents',
+});
+
+export async function extractPdf(file) {
+  const formData = new FormData();
+  formData.append('file', file);
+  const { data } = await api.post('/extract', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
+  return data;
+}
+
+export async function getDocuments() {
+  const { data } = await api.get('/');
+  return data;
+}
+
+export async function createDocument(payload) {
+  const { data } = await api.post('/', payload);
+  return data;
+}
+
+export async function markAsDelivered(id) {
+  const { data } = await api.patch(`/${id}/deliver`);
+  return data;
+}
+
+export async function triggerDeadlineCheck() {
+  const { data } = await api.post('/check-deadlines');
+  return data;
+}
