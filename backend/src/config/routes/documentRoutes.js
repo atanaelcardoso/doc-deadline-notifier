@@ -3,18 +3,13 @@ import multer from 'multer';
 import { pool } from '../../config/db.js';
 import { runDeadlineCheck } from '../../check/checkDeVencimento.js';
 import { extractWithOCR } from '../../services/ocrService.js';
+import { DOCUMENT_TYPES_WITHOUT_REMINDERS } from '../../services/messageService.js';
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
 
 function validateDocument(document) {
-  const requiredFields = [
-    'title',
-    'document_type',
-    'recipient_name',
-    'telegram_chat_id',
-    'due_date',
-  ];
+  const requiredFields = ['title', 'document_type'];
 
   if (
     !document ||
@@ -25,10 +20,40 @@ function validateDocument(document) {
     return false;
   }
 
-  const dueDate = new Date(`${document.due_date}T00:00:00Z`);
   if (
-    Number.isNaN(dueDate.getTime()) ||
-    dueDate.toISOString().slice(0, 10) !== document.due_date
+    document.recipient_name !== undefined &&
+    document.recipient_name !== null &&
+    typeof document.recipient_name !== 'string'
+  ) {
+    return false;
+  }
+
+  if (
+    document.telegram_chat_id !== undefined &&
+    document.telegram_chat_id !== null &&
+    typeof document.telegram_chat_id !== 'string'
+  ) {
+    return false;
+  }
+
+  const dueDateValue = document.due_date;
+  if (dueDateValue !== undefined && dueDateValue !== null && dueDateValue !== '') {
+    if (typeof dueDateValue !== 'string') return false;
+    const dueDate = new Date(`${dueDateValue}T00:00:00Z`);
+    if (
+      Number.isNaN(dueDate.getTime()) ||
+      dueDate.toISOString().slice(0, 10) !== dueDateValue
+    ) {
+      return false;
+    }
+  }
+
+  const documentType = document.document_type.trim().toUpperCase();
+  const hasReminderDate =
+    Boolean(dueDateValue) && !DOCUMENT_TYPES_WITHOUT_REMINDERS.includes(documentType);
+  if (
+    hasReminderDate &&
+    (!document.recipient_name?.trim() || !document.telegram_chat_id?.trim())
   ) {
     return false;
   }
@@ -41,7 +66,20 @@ function validateDocument(document) {
   );
 }
 
+function getDeadlineFields(document) {
+  const documentType = document.document_type.trim().toUpperCase();
+  const dueDate = DOCUMENT_TYPES_WITHOUT_REMINDERS.includes(documentType)
+    ? null
+    : document.due_date || null;
+
+  return {
+    dueDate,
+    telegramChatId: dueDate ? document.telegram_chat_id.trim() : null,
+  };
+}
+
 async function insertDocument(client, document) {
+  const { dueDate, telegramChatId } = getDeadlineFields(document);
   const { rows } = await client.query(
     `INSERT INTO documents (title, document_type, recipient_name, telegram_chat_id, due_date, extracted_data)
      VALUES ($1, $2, $3, $4, $5, $6)
@@ -49,9 +87,9 @@ async function insertDocument(client, document) {
     [
       document.title.trim(),
       document.document_type.trim(),
-      document.recipient_name.trim(),
-      document.telegram_chat_id.trim(),
-      document.due_date,
+      document.recipient_name?.trim() || null,
+      telegramChatId,
+      dueDate,
       document.extracted_data || {},
     ]
   );
@@ -88,6 +126,7 @@ router.patch('/:id', async (req, res) => {
   }
 
   try {
+    const { dueDate, telegramChatId } = getDeadlineFields(req.body);
     const { rows } = await pool.query(
       `UPDATE documents
        SET title = $1, document_type = $2, recipient_name = $3,
@@ -97,9 +136,9 @@ router.patch('/:id', async (req, res) => {
       [
         req.body.title.trim(),
         req.body.document_type.trim(),
-        req.body.recipient_name.trim(),
-        req.body.telegram_chat_id.trim(),
-        req.body.due_date,
+        req.body.recipient_name?.trim() || null,
+        telegramChatId,
+        dueDate,
         req.body.extracted_data || {},
         req.params.id,
       ]

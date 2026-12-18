@@ -4,8 +4,8 @@
 
 1. Se ainda não existir, crie `.env` copiando `.env.example`. Se já existir,
    mantenha suas chaves e acrescente as variáveis `POSTGRES_*` do exemplo.
-2. Defina `POSTGRES_PASSWORD` e `GEMINI_API_KEY` no `.env`. Configure
-   `TELEGRAM_BOT_TOKEN` para habilitar os alertas.
+2. Defina `POSTGRES_PASSWORD` no `.env`. Configure `TELEGRAM_BOT_TOKEN` para
+   habilitar o envio de alertas.
 3. Na raiz do projeto, execute:
 
    ```sh
@@ -17,6 +17,17 @@ API do Telegram e fica limitado a `127.0.0.1:3001`; o PostgreSQL também fica
 acessível apenas localmente em `127.0.0.1:5433`. O banco é inicializado com
 `sql/init.sql` e persiste os dados no volume `postgres_data`. O backend não
 envia alertas ao iniciar; use o botão manual ou o agendamento diário das 8h.
+
+Para bancos existentes, aplique uma vez a migração de prazos opcionais com o
+serviço `db` ligado:
+
+```sh
+docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < sql/002_optional_alert_fields.sql
+```
+
+Holerites, cartões de ponto e relatórios fiscais são salvos sem vencimento e
+nunca geram alertas. Os demais tipos só notificam quando há uma data entre
+hoje e os próximos três dias.
 
 Para parar os serviços, execute `docker compose down`. Os dados do banco são
 mantidos no volume; `docker compose down -v` também apaga esse volume.

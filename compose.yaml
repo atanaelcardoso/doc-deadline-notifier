@@ -30,7 +30,6 @@ services:
       PGDATABASE: "${POSTGRES_DB:-doc_deadline_notifier}"
       PGUSER: "${POSTGRES_USER:-postgres}"
       PGPASSWORD: "${POSTGRES_PASSWORD:-localdev}"
-      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
       TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
       RUN_DEADLINE_CHECK_ON_BOOT: "false"
     depends_on:

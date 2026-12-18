@@ -1,21 +1,31 @@
 import { pool } from '../config/db.js';
-import { generateClientReminderMessage } from '../services/geminiService.js';
+import {
+  createDeadlineReminderMessage,
+  DOCUMENT_TYPES_WITHOUT_REMINDERS,
+  shouldSendReminder,
+} from '../services/messageService.js';
 import { sendTelegramMessage } from '../services/telegramService.js';
 
 export async function runDeadlineCheck() {
   const query = `
     SELECT * FROM documents
     WHERE status = 'PENDING'
-      AND due_date <= CURRENT_DATE + INTERVAL '3 days';
+      AND due_date BETWEEN CURRENT_DATE AND CURRENT_DATE + INTERVAL '3 days'
+      AND UPPER(document_type) <> ALL($1::text[]);
   `;
 
-  const { rows: dueDocs } = await pool.query(query);
+  const { rows } = await pool.query(query, [DOCUMENT_TYPES_WITHOUT_REMINDERS]);
+  const dueDocs = rows.filter(shouldSendReminder);
   const results = [];
 
   for (const doc of dueDocs) {
     try {
-      const customMessage = await generateClientReminderMessage(doc);
-      await sendTelegramMessage(doc.telegram_chat_id, customMessage);
+      if (!doc.telegram_chat_id) {
+        throw new Error('Chat ID do Telegram ausente para um documento com vencimento.');
+      }
+
+      const message = createDeadlineReminderMessage(doc);
+      await sendTelegramMessage(doc.telegram_chat_id, message);
 
       await pool.query(
         `UPDATE documents SET status = 'NOTIFIED' WHERE id = $1`,

@@ -20,6 +20,25 @@ const INITIAL_FORM = {
   summary: '',
 };
 
+const DOCUMENT_TYPES_WITHOUT_REMINDERS = new Set([
+  'HOLERITE',
+  'CARTAO_PONTO',
+  'RELATORIO_FISCAL',
+]);
+
+function isReminderType(documentType) {
+  return !DOCUMENT_TYPES_WITHOUT_REMINDERS.has(documentType);
+}
+
+function getExtractionSummary(extracted) {
+  const summary = extracted.summary || '';
+  const companyName = extracted.company_name || '';
+  if (!companyName || summary.toLocaleLowerCase().includes(companyName.toLocaleLowerCase())) {
+    return summary;
+  }
+  return `Empresa: ${companyName}${summary ? ` | ${summary}` : ''}`;
+}
+
 export default function App() {
   const [documents, setDocuments] = useState([]);
   const [form, setForm] = useState(INITIAL_FORM);
@@ -50,7 +69,7 @@ export default function App() {
     if (files.length === 0) return;
 
     setExtracting(true);
-    if (files.length === 1) {
+    if (files.length === 1 && batchDocuments.length === 0) {
       setFeedback('Lendo PDF...');
     } else {
       setFeedback(`Lendo ${files.length} PDFs...`);
@@ -66,9 +85,20 @@ export default function App() {
           document_type: extracted.document_type || 'OUTRO',
           recipient_name: extracted.recipient_name || '',
           due_date: extracted.due_date || '',
-          summary: extracted.summary || '',
+          summary: getExtractionSummary(extracted),
         });
-        setFeedback('Dados extraídos! Confira e informe o Chat ID do Telegram.');
+        const messages = [];
+        if (!extracted.recipient_name && !extracted.company_name) {
+          messages.push('Não foi possível identificar responsável/empresa; confira e preencha manualmente.');
+        }
+        if (!isReminderType(extracted.document_type)) {
+          messages.push('Este tipo de documento não recebe alertas de vencimento.');
+        } else if (!extracted.due_date) {
+          messages.push('Sem vencimento identificado, nenhum alerta será enviado.');
+        } else {
+          messages.push('Confira as informações e informe o Chat ID do Telegram.');
+        }
+        setFeedback(messages.join(' '));
       } catch {
         setFeedback('Falha ao extrair dados do PDF. Preencha manualmente.');
       } finally {
@@ -90,7 +120,7 @@ export default function App() {
           recipient_name: extracted.recipient_name || '',
           telegram_chat_id: '',
           due_date: extracted.due_date || '',
-          summary: extracted.summary || '',
+          summary: getExtractionSummary(extracted),
         });
       } catch {
         failures.push(file.name);
@@ -173,9 +203,27 @@ export default function App() {
   function updateBatchDocument(draftId, field, value) {
     setBatchDocuments((previous) =>
       previous.map((document) =>
-        document.draftId === draftId ? { ...document, [field]: value } : document
+        document.draftId === draftId
+          ? {
+              ...document,
+              [field]: value,
+              ...(field === 'document_type' && !isReminderType(value)
+                ? { due_date: '', telegram_chat_id: '' }
+                : {}),
+            }
+          : document
       )
     );
+  }
+
+  function updateFormDocumentType(documentType) {
+    setForm((previous) => ({
+      ...previous,
+      document_type: documentType,
+      ...(!isReminderType(documentType)
+        ? { due_date: '', telegram_chat_id: '' }
+        : {}),
+    }));
   }
 
   function handleEdit(doc) {
@@ -234,7 +282,7 @@ export default function App() {
       const failed = res.details.filter((result) => !result.sent);
 
       if (res.checked === 0) {
-        setFeedback('Nenhum documento pendente com vencimento nos próximos 3 dias.');
+        setFeedback('Nenhum documento com vencimento entre hoje e os próximos 3 dias precisa de alerta.');
       } else if (failed.length > 0) {
         const errors = failed
           .map((result) => `${result.title}: ${result.error}`)
@@ -253,7 +301,7 @@ export default function App() {
   }
 
   function formatDate(dateStr) {
-    if (!dateStr) return '-';
+    if (!dateStr) return 'Sem vencimento';
     return new Date(dateStr).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
   }
 
@@ -261,8 +309,8 @@ export default function App() {
     <div className="container">
       <header className="header">
         <div>
-          <h1>Controle de Vencimento de Documentos</h1>
-          <p>Extração inteligente com Gemini + Alertas automáticos no Telegram</p>
+          <h1>Controle de Documentos Notificando</h1>
+          <p>Extração de PDFs + alertas de vencimento no Telegram</p>
         </div>
         <button
           className="btn-secondary"
@@ -296,7 +344,7 @@ export default function App() {
           <form onSubmit={handleBatchSubmit} className="batch-form">
             <h3>PDFs extraídos ({batchDocuments.length})</h3>
             <p className="field-hint">
-              Confira os dados e informe o responsável e o Chat ID para cada documento antes de salvar.
+              Confira os dados. O Chat ID só é necessário para documentos com vencimento e alertas.
             </p>
             {batchDocuments.map((document, index) => (
               <fieldset className="batch-item" key={document.draftId} disabled={savingBatch}>
@@ -335,13 +383,18 @@ export default function App() {
                       <option value="CONTRATO">Contrato</option>
                       <option value="CERTIDAO">Certidão</option>
                       <option value="ADMISSAO">Admissão / DP</option>
+                      <option value="HOLERITE">Holerite</option>
+                      <option value="CARTAO_PONTO">Cartão de ponto</option>
+                      <option value="RELATORIO_FISCAL">Relatório fiscal</option>
                       <option value="OUTRO">Outro</option>
                     </select>
                   </div>
                   <div>
                     <label>Responsável / Empresa</label>
                     <input
-                      required
+                      required={
+                        isReminderType(document.document_type) && Boolean(document.due_date)
+                      }
                       value={document.recipient_name}
                       onChange={(event) =>
                         updateBatchDocument(document.draftId, 'recipient_name', event.target.value)
@@ -351,24 +404,34 @@ export default function App() {
                   <div>
                     <label>Chat ID do Telegram</label>
                     <input
-                      required
+                      required={isReminderType(document.document_type) && Boolean(document.due_date)}
+                      disabled={!isReminderType(document.document_type)}
                       value={document.telegram_chat_id}
                       onChange={(event) =>
                         updateBatchDocument(document.draftId, 'telegram_chat_id', event.target.value)
                       }
-                      placeholder="ID da conversa, não telefone"
+                      placeholder={
+                        isReminderType(document.document_type)
+                          ? 'ID da conversa, não telefone'
+                          : 'Não necessário para este tipo'
+                      }
                     />
                   </div>
                   <div>
                     <label>Data de vencimento</label>
                     <input
                       type="date"
-                      required
+                      disabled={!isReminderType(document.document_type)}
                       value={document.due_date}
                       onChange={(event) =>
                         updateBatchDocument(document.draftId, 'due_date', event.target.value)
                       }
                     />
+                    <small className="field-hint">
+                      {isReminderType(document.document_type)
+                        ? 'Sem data, o documento não receberá alertas.'
+                        : 'Este tipo de documento não recebe alertas de vencimento.'}
+                    </small>
                   </div>
                   <div>
                     <label>Resumo / Observação</label>
@@ -388,7 +451,8 @@ export default function App() {
           </form>
         )}
 
-        <form onSubmit={handleSubmit} className="form-grid">
+        {(batchDocuments.length === 0 || editingId !== null) && (
+          <form onSubmit={handleSubmit} className="form-grid">
           <div>
             <label>Título do Documento</label>
             <input
@@ -403,12 +467,15 @@ export default function App() {
             <label>Categoria</label>
             <select
               value={form.document_type}
-              onChange={(e) => setForm({ ...form, document_type: e.target.value })}
+              onChange={(e) => updateFormDocumentType(e.target.value)}
             >
               <option value="GUIA_FISCAL">Guia Fiscal</option>
               <option value="CONTRATO">Contrato</option>
               <option value="CERTIDAO">Certidão</option>
               <option value="ADMISSAO">Admissão / DP</option>
+              <option value="HOLERITE">Holerite</option>
+              <option value="CARTAO_PONTO">Cartão de ponto</option>
+              <option value="RELATORIO_FISCAL">Relatório fiscal</option>
               <option value="OUTRO">Outro</option>
             </select>
           </div>
@@ -416,7 +483,7 @@ export default function App() {
           <div>
             <label>Responsável / Empresa</label>
             <input
-              required
+              required={isReminderType(form.document_type) && Boolean(form.due_date)}
               value={form.recipient_name}
               onChange={(e) => setForm({ ...form, recipient_name: e.target.value })}
               placeholder="Nome do cliente ou colaborador"
@@ -427,10 +494,15 @@ export default function App() {
             <label htmlFor="telegram-chat-id">ID da conversa do Telegram (não telefone)</label>
             <input
               id="telegram-chat-id"
-              required
+              required={isReminderType(form.document_type) && Boolean(form.due_date)}
+              disabled={!isReminderType(form.document_type)}
               value={form.telegram_chat_id}
               onChange={(e) => setForm({ ...form, telegram_chat_id: e.target.value })}
-              placeholder="ID numérico da conversa"
+              placeholder={
+                isReminderType(form.document_type)
+                  ? 'ID numérico da conversa'
+                  : 'Não necessário para este tipo'
+              }
             />
           </div>
 
@@ -438,10 +510,15 @@ export default function App() {
             <label>Data de Vencimento</label>
             <input
               type="date"
-              required
+              disabled={!isReminderType(form.document_type)}
               value={form.due_date}
               onChange={(e) => setForm({ ...form, due_date: e.target.value })}
             />
+            <small className="field-hint">
+              {isReminderType(form.document_type)
+                ? 'Sem data, o documento não receberá alertas.'
+                : 'Este tipo de documento não recebe alertas de vencimento.'}
+            </small>
           </div>
 
           <div>
@@ -467,14 +544,15 @@ export default function App() {
               </button>
             )}
           </div>
-        </form>
+          </form>
+        )}
       </section>
 
       <section className="card">
         <h2>2. Documentos Monitorados ({documents.length})</h2>
         <p className="field-hint">
-          Salvar um documento não envia alerta. A verificação envia apenas documentos pendentes
-          com vencimento em até 3 dias; clique em “Disparar Alertas Agora” para verificar.
+          Salvar um documento não envia alerta. A verificação considera apenas vencimentos entre
+          hoje e os próximos 3 dias; holerites, cartões de ponto e relatórios fiscais não recebem alertas.
         </p>
 
         {documents.length === 0 ? (
@@ -505,7 +583,7 @@ export default function App() {
                       )}
                     </td>
                     <td>{doc.document_type}</td>
-                    <td>{doc.recipient_name}</td>
+                    <td>{doc.recipient_name || '-'}</td>
                     <td>{formatDate(doc.due_date)}</td>
                     <td>
                       <span className={`badge ${doc.status.toLowerCase()}`}>
