@@ -1,26 +1,34 @@
-export async function sendTelegramAlert(chatId, doc) {
+export async function sendTelegramMessage(chatId, text) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
-  const formattedDate = new Date(doc.due_date).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
 
-  const message = `⚠️ *Aviso de Vencimento de Documento*\n\n` +
-    `📄 *Documento:* ${doc.title}\n` +
-    `📂 *Tipo:* ${doc.document_type}\n` +
-    `👤 *Responsável:* ${doc.recipient_name}\n` +
-    `📅 *Vencimento:* ${formattedDate}\n\n` +
-    `Por favor, providencie o envio ou a baixa no sistema.`;
+  if (!token) {
+    throw new Error('TELEGRAM_BOT_TOKEN não definido no .env');
+  }
 
-  const response = await fetch(`https://telegram.org/bot${token}/sendMessage`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      chat_id: chatId,
-      text: message,
-      parse_mode: 'Markdown',
-    }),
-  });
+  let response;
+  try {
+    response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text,
+      }),
+    });
+  } catch (error) {
+    const causeCode = error.cause?.code;
+    const reason = causeCode ? `${error.message} (${causeCode})` : error.message;
+    throw new Error(`Falha de conexão com a API do Telegram: ${reason}`, { cause: error });
+  }
+  const result = await response.json();
 
-  if (!response.ok) {
-    const errorData = await response.json();
-    throw new Error(`Erro Telegram: ${errorData.description}`);
+  if (!response.ok || !result.ok) {
+    const description = result.description || response.statusText;
+    if (description.toLowerCase().includes('chat not found')) {
+      throw new Error(
+        'Chat não encontrado. Use o Chat ID numérico, não o telefone; o destinatário deve iniciar o bot com /start.'
+      );
+    }
+    throw new Error(`Erro Telegram: ${description}`);
   }
 }

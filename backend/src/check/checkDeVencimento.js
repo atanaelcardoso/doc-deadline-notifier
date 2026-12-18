@@ -1,11 +1,12 @@
 import { pool } from '../config/db.js';
-import { sendTelegramAlert } from '../services/telegramService.js';
+import { generateClientReminderMessage } from '../services/geminiService.js';
+import { sendTelegramMessage } from '../services/telegramService.js';
 
 export async function runDeadlineCheck() {
   const query = `
     SELECT * FROM documents
     WHERE status = 'PENDING'
-    AND due_date <= CURRENT_DATE + INTERVAL '3 days';
+      AND due_date <= CURRENT_DATE + INTERVAL '3 days';
   `;
 
   const { rows: dueDocs } = await pool.query(query);
@@ -13,7 +14,8 @@ export async function runDeadlineCheck() {
 
   for (const doc of dueDocs) {
     try {
-      await sendTelegramAlert(doc.telegram_chat_id, doc);
+      const customMessage = await generateClientReminderMessage(doc);
+      await sendTelegramMessage(doc.telegram_chat_id, customMessage);
 
       await pool.query(
         `UPDATE documents SET status = 'NOTIFIED' WHERE id = $1`,

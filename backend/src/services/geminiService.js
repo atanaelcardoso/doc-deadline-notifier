@@ -1,70 +1,48 @@
-import { GoogleGenAI, Type } from '@google/genai';
-import '../config/env.js';
+import { GoogleGenAI } from '@google/genai';
+import dotenv from 'dotenv';
+import { fileURLToPath } from 'url';
+import path from 'path';
 
-let ai;
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
-function getAI() {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error('GEMINI_API_KEY must be configured to use document extraction.');
-  }
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
-  ai ??= new GoogleGenAI({ apiKey });
-  return ai;
-}
-
-export async function extractDocumentInfo(fileBuffer, mimeType) {
-  const base64File = fileBuffer.toString('base64');
+export async function generateClientReminderMessage(doc) {
+  const formattedDate = new Date(doc.due_date).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
+  const fallbackMessage =
+    `Olá, ${doc.recipient_name}!\n\n` +
+    `O documento ${doc.title} (${doc.document_type}) vence em ${formattedDate}. ` +
+    'Por favor, providencie o envio ou a regularização antes do prazo.';
 
   const prompt = `
-    Analise o documento anexo (pode ser contrato, guia fiscal, certidão ou documento de admissão/DP).
-    Extraia o título/identificação do documento, a categoria, a data de vencimento ou validade no formato YYYY-MM-DD,
-    e o nome do titular/responsável ou empresa, se houver.
+    Escreva uma mensagem curta, cordial e direta (máximo 4 linhas) para enviar no Telegram ao cliente/responsável avisando que um documento está prestes a vencer.
+    Dados:
+    - Destinatário: ${doc.recipient_name}
+    - Documento: ${doc.title} (${doc.document_type})
+    - Data de vencimento: ${formattedDate}
+    - Observação: ${doc.extracted_data?.summary || 'Nenhuma'}
+
+    Regras:
+    - Fale diretamente com o cliente pelo nome.
+    - Informe o nome do documento e a data exata de vencimento.
+    - Peça o envio ou regularização antes do prazo.
+    - Não use saudações genéricas como "Prezado" nem placeholders entre colchetes.
   `;
 
-  const response = await getAI().models.generateContent({
-    model: 'gemini-3.5-flash-lite',
-    contents: [
-      {
-        inlineData: {
-          data: base64File,
-          mimeType: mimeType,
-        },
-      },
-      prompt,
-    ],
-    config: {
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          title: {
-            type: Type.STRING,
-            description: 'Nome claro do documento (ex: DAS Simples Nacional, CND Federal, ASO Admissional)',
-          },
-          document_type: {
-            type: Type.STRING,
-            description: 'Categoria: CONTRATO, GUIA_FISCAL, CERTIDAO, ADMISSAO ou OUTRO',
-          },
-          due_date: {
-            type: Type.STRING,
-            description: 'Data de vencimento ou expiração no formato YYYY-MM-DD. Retorne null se não encontrar.',
-            nullable: true,
-          },
-          recipient_name: {
-            type: Type.STRING,
-            description: 'Nome do funcionário, cliente ou empresa vinculada ao documento.',
-            nullable: true,
-          },
-          summary: {
-            type: Type.STRING,
-            description: 'Resumo curto de 1 linha sobre o que se trata o documento.',
-          },
-        },
-        required: ['title', 'document_type', 'summary'],
-      },
-    },
-  });
+  try {
+    const response = await ai.models.generateContent({
+      model: 'gemini-3.5-flash-lite',
+      contents: prompt,
+    });
 
-  return JSON.parse(response.text);
+    const message = response.text?.trim();
+    if (message) return message;
+    console.warn('Gemini retornou uma mensagem vazia; usando texto padrão.');
+  } catch (error) {
+    console.error('Falha ao gerar lembrete com Gemini; usando texto padrão:', error.message);
+  }
+
+  return fallbackMessage;
 }

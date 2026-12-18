@@ -94,6 +94,39 @@ body {
   grid-column: 1 / -1;
 }
 
+.full-width .btn-cancel {
+  margin-left: 0.5rem;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.batch-form {
+  margin-bottom: 1.5rem;
+}
+
+.batch-form h3 {
+  margin-bottom: 0.25rem;
+}
+
+.batch-item {
+  position: relative;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 1.25rem;
+  margin: 1rem 0;
+}
+
+.batch-item legend {
+  padding: 0 0.4rem;
+  font-weight: 600;
+}
+
+.batch-remove {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+}
+
 button {
   cursor: pointer;
   border: none;
@@ -123,6 +156,40 @@ button:disabled {
   color: #fff;
   padding: 0.4rem 0.75rem;
   font-size: 0.85rem;
+}
+
+.btn-edit {
+  background: #dbeafe;
+  color: #1e40af;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+.btn-edit.is-editing {
+  background: #f97316;
+  color: #fff;
+}
+
+.btn-delete {
+  background: #fee2e2;
+  color: #b91c1c;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.editing-row td {
+  background: #fff7ed;
+}
+
+.editing-row td:first-child {
+  box-shadow: inset 4px 0 #f97316;
 }
 
 .alert {

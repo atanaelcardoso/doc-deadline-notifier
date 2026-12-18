@@ -12,9 +12,11 @@
    docker compose up --build
    ```
 
-Abra <http://localhost:5173>. A API também fica disponível em
-<http://localhost:3001>. O PostgreSQL é inicializado com `sql/init.sql` e
-persiste os dados no volume `postgres_data`.
+Abra <http://localhost:5173>. O backend usa a rede host do Linux para acessar a
+API do Telegram e fica limitado a `127.0.0.1:3001`; o PostgreSQL também fica
+acessível apenas localmente em `127.0.0.1:5433`. O banco é inicializado com
+`sql/init.sql` e persiste os dados no volume `postgres_data`. O backend não
+envia alertas ao iniciar; use o botão manual ou o agendamento diário das 8h.
 
 Para parar os serviços, execute `docker compose down`. Os dados do banco são
 mantidos no volume; `docker compose down -v` também apaga esse volume.

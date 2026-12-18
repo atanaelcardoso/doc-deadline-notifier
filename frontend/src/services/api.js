@@ -23,6 +23,20 @@ export async function createDocument(payload) {
   return data;
 }
 
+export async function createDocuments(documents) {
+  const { data } = await api.post('/batch', { documents });
+  return data;
+}
+
+export async function updateDocument(id, payload) {
+  const { data } = await api.patch(`/${id}`, payload);
+  return data;
+}
+
+export async function deleteDocument(id) {
+  await api.delete(`/${id}`);
+}
+
 export async function markAsDelivered(id) {
   const { data } = await api.patch(`/${id}/deliver`);
   return data;

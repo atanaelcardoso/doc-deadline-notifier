@@ -2,6 +2,8 @@ services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:5433:5432"
     environment:
       POSTGRES_DB: "${POSTGRES_DB:-doc_deadline_notifier}"
       POSTGRES_USER: "${POSTGRES_USER:-postgres}"
@@ -19,18 +21,18 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+    network_mode: host
     restart: unless-stopped
     environment:
       PORT: 3001
-      PGHOST: db
-      PGPORT: 5432
+      PGHOST: 127.0.0.1
+      PGPORT: 5433
       PGDATABASE: "${POSTGRES_DB:-doc_deadline_notifier}"
       PGUSER: "${POSTGRES_USER:-postgres}"
       PGPASSWORD: "${POSTGRES_PASSWORD:-localdev}"
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
       TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
-    ports:
-      - "127.0.0.1:3001:3001"
+      RUN_DEADLINE_CHECK_ON_BOOT: "false"
     depends_on:
       db:
         condition: service_healthy
@@ -40,7 +42,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        VITE_API_URL: /api/documents
+        VITE_API_URL: http://localhost:3001/api/documents
     restart: unless-stopped
     ports:
       - "127.0.0.1:5173:80"
