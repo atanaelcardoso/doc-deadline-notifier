@@ -42,6 +42,11 @@ export async function markAsDelivered(id) {
   return data;
 }
 
+export async function sendDocumentAlert(id) {
+  const { data } = await api.post(`/${id}/send-alert`);
+  return data;
+}
+
 export async function triggerDeadlineCheck() {
   const { data } = await api.post('/check-deadlines');
   return data;

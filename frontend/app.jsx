@@ -7,6 +7,7 @@ import {
   updateDocument,
   deleteDocument,
   markAsDelivered,
+  sendDocumentAlert,
   triggerDeadlineCheck,
 } from './src/services/api';
 import './app.css';
@@ -48,6 +49,7 @@ export default function App() {
   const [saving, setSaving] = useState(false);
   const [savingBatch, setSavingBatch] = useState(false);
   const [notifying, setNotifying] = useState(false);
+  const [sendingAlertId, setSendingAlertId] = useState(null);
   const [feedback, setFeedback] = useState('');
 
   async function loadDocuments() {
@@ -270,6 +272,24 @@ export default function App() {
       loadDocuments();
     } catch {
       setFeedback('Erro ao dar baixa no documento.');
+    }
+  }
+
+  async function handleSendAlert(doc) {
+    setSendingAlertId(doc.id);
+    setFeedback('');
+    try {
+      const updatedDocument = await sendDocumentAlert(doc.id);
+      setDocuments((previous) =>
+        previous.map((item) => (item.id === doc.id ? updatedDocument : item))
+      );
+      setFeedback(`Alerta enviado para "${doc.title}".`);
+    } catch (error) {
+      setFeedback(
+        error.response?.data?.error || `Falha ao enviar alerta para "${doc.title}".`
+      );
+    } finally {
+      setSendingAlertId(null);
     }
   }
 
@@ -600,15 +620,38 @@ export default function App() {
                           {doc.id === editingId ? 'Editando' : 'Editar'}
                         </button>
                         {doc.status !== 'DELIVERED' ? (
-                        <button
-                          className="btn-deliver"
-                          onClick={() => handleDeliver(doc.id)}
-                        >
-                          Marcar Entregue
-                        </button>
-                      ) : (
-                        <span className="done-text">Concluído</span>
-                      )}
+                          <>
+                            <button
+                              className="btn-deliver"
+                              onClick={() => handleDeliver(doc.id)}
+                            >
+                              Marcar Entregue
+                            </button>
+                            <button
+                              className="btn-send-alert"
+                              onClick={() => handleSendAlert(doc)}
+                              disabled={
+                                sendingAlertId !== null ||
+                                !doc.due_date ||
+                                !doc.telegram_chat_id ||
+                                !isReminderType(doc.document_type)
+                              }
+                              title={
+                                !isReminderType(doc.document_type)
+                                  ? 'Este tipo de documento não recebe alertas.'
+                                  : !doc.due_date
+                                    ? 'Defina uma data de vencimento para enviar o alerta.'
+                                    : !doc.telegram_chat_id
+                                      ? 'Defina o Chat ID do Telegram para enviar o alerta.'
+                                      : 'Envia o alerta deste documento agora.'
+                              }
+                            >
+                              {sendingAlertId === doc.id ? 'Enviando...' : 'Enviar alerta'}
+                            </button>
+                          </>
+                        ) : (
+                          <span className="done-text">Concluído</span>
+                        )}
                         <button className="btn-delete" onClick={() => handleDelete(doc)}>
                           Excluir
                         </button>

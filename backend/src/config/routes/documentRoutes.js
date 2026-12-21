@@ -3,7 +3,12 @@ import multer from 'multer';
 import { pool } from '../../config/db.js';
 import { runDeadlineCheck } from '../../check/checkDeVencimento.js';
 import { extractWithOCR } from '../../services/ocrService.js';
-import { DOCUMENT_TYPES_WITHOUT_REMINDERS } from '../../services/messageService.js';
+import {
+  createDeadlineReminderMessage,
+  DOCUMENT_TYPES_WITHOUT_REMINDERS,
+  shouldSendReminder,
+} from '../../services/messageService.js';
+import { sendTelegramMessage } from '../../services/telegramService.js';
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
@@ -117,6 +122,60 @@ router.patch('/:id/deliver', async (req, res) => {
     return res.json(rows[0]);
   } catch (error) {
     return res.status(500).json({ error: 'Erro ao atualizar status.' });
+  }
+});
+
+router.post('/:id/send-alert', async (req, res) => {
+  let document;
+  try {
+    const { rows } = await pool.query('SELECT * FROM documents WHERE id = $1', [
+      req.params.id,
+    ]);
+    document = rows[0];
+  } catch (error) {
+    console.error('Erro ao buscar documento para envio de alerta:', error);
+    return res.status(500).json({ error: 'Erro ao buscar documento.' });
+  }
+
+  if (!document) {
+    return res.status(404).json({ error: 'Documento não encontrado.' });
+  }
+  if (document.status === 'DELIVERED') {
+    return res.status(409).json({ error: 'Não é possível alertar um documento já entregue.' });
+  }
+  if (!shouldSendReminder(document)) {
+    return res.status(400).json({
+      error: 'Este tipo de documento não possui vencimento para envio de alerta.',
+    });
+  }
+  if (!document.telegram_chat_id) {
+    return res.status(400).json({
+      error: 'Cadastre o Chat ID do Telegram antes de enviar o alerta.',
+    });
+  }
+
+  try {
+    const message = createDeadlineReminderMessage(document);
+    await sendTelegramMessage(document.telegram_chat_id, message);
+  } catch (error) {
+    console.error(`Falha ao enviar alerta manual do doc #${document.id}:`, error.message);
+    return res.status(502).json({ error: error.message });
+  }
+
+  try {
+    const { rows } = await pool.query(
+      `UPDATE documents
+       SET status = 'NOTIFIED'
+       WHERE id = $1 AND status <> 'DELIVERED'
+       RETURNING *`,
+      [document.id]
+    );
+    return res.json(rows[0] || document);
+  } catch (error) {
+    console.error(`Alerta enviado, mas falhou ao atualizar doc #${document.id}:`, error);
+    return res.status(500).json({
+      error: 'Alerta enviado, mas o status do documento não foi atualizado.',
+    });
   }
 });
 

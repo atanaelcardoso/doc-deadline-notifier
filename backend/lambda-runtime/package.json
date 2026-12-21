@@ -1,0 +1,9 @@
+{
+  "name": "doc-deadline-notifier-lambda",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "pg": "^8.23.1"
+  }
+}

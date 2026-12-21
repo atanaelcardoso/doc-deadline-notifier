@@ -1,3 +1,14 @@
 node_modules
-.env
+.env*
+secrets/
+credentials*.json
+*service-account*.json
+*serviceAccount*.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.secret
+*.secrets
+function.zip
 npm-debug.log*

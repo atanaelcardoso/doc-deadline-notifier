@@ -36,6 +36,41 @@ services:
       db:
         condition: service_healthy
 
+  localstack:
+    image: localstack/localstack:4
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4566:4566"
+    environment:
+      SERVICES: lambda,events,iam,logs
+      AWS_DEFAULT_REGION: us-east-1
+      LAMBDA_EXECUTOR: docker
+      LAMBDA_DOCKER_NETWORK: "${COMPOSE_PROJECT_NAME:-doc-deadline-notifier}_default"
+      DOCKER_HOST: unix:///var/run/docker.sock
+      PERSISTENCE: "1"
+      POSTGRES_DB: "${POSTGRES_DB:-doc_deadline_notifier}"
+      POSTGRES_USER: "${POSTGRES_USER:-postgres}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-localdev}"
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+    volumes:
+      - "${LOCALSTACK_VOLUME_DIR:-./.localstack}:/var/lib/localstack"
+      - "/var/run/docker.sock:/var/run/docker.sock"
+      - lambda_artifacts:/opt/lambda:ro
+      - ./localstack/init/ready.d:/etc/localstack/init/ready.d:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      lambda-package:
+        condition: service_completed_successfully
+
+  lambda-package:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.lambda-package
+    restart: "no"
+    volumes:
+      - lambda_artifacts:/output
+
   frontend:
     build:
       context: ./frontend
@@ -50,3 +85,4 @@ services:
 
 volumes:
   postgres_data:
+  lambda_artifacts:

@@ -23,10 +23,12 @@ credentials*.json
 **/build/
 coverage/
 *.local
+**/function.zip
 
 # Runtime data and logs
 uploads/
 temp/
+.localstack/
 *.pdf
 logs/
 *.log

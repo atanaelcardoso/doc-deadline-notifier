@@ -1,4 +1,14 @@
 node_modules
 dist
-.env
+.env*
+secrets/
+credentials*.json
+*service-account*.json
+*serviceAccount*.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.secret
+*.secrets
 npm-debug.log*

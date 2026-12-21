@@ -158,6 +158,13 @@ button:disabled {
   font-size: 0.85rem;
 }
 
+.btn-send-alert {
+  background: #0ea5e9;
+  color: #fff;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.85rem;
+}
+
 .btn-edit {
   background: #dbeafe;
   color: #1e40af;
