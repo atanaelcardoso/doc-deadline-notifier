@@ -1,7 +1,16 @@
 import axios from 'axios';
 
+const defaultUrl = import.meta.env.DEV
+  ? 'http://localhost:3001/api/documents'
+  : 'https://onrender.com';
+
+const rawBaseUrl = (import.meta.env.VITE_API_URL || defaultUrl).replace(/\/+$/, '');
+const baseURL = rawBaseUrl.endsWith('/api/documents')
+  ? rawBaseUrl
+  : `${rawBaseUrl}/api/documents`;
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3001/api/documents',
+  baseURL,
 });
 
 export async function extractPdf(file) {
