@@ -1,56 +1,79 @@
-# doc-deadline-notifier
+<p align="center">
+    <img src="assets/image.png" alt="Controle de Documentos Notificando: gestão de prazos com alertas no Telegram" width="100%">
+  </a>
+</p>
 
-## Executar com Docker Compose
+<p align="center">
+  <img alt="React + TanStack Query" src="https://
+img.shields.io/badge/React%20%2B%20TanStack%20Query-20232A?style=for-the-badge&logo=react&logoColor=61DAFB">
+  <img alt="Node.js + Express" src="https://
+img.shields.io/badge/Node.js%20%2B%20Express-339933?style=for-the-badge&logo=nodedotjs&logoColor=white">
+  <img alt="PostgreSQL" src="https://
+img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white">
+  <img alt="Docker + LocalStack" src="https://
+img.shields.io/badge/Docker%20%2B%20LocalStack-2496ED?style=for-the-badge&logo=docker&logoColor=white">
+  <img alt="Telegram Bot" src="https://
+img.shields.io/badge/Telegram%20Bot-26A5E4?style=for-the-badge&logo=telegram&logoColor=white">
+</p>
 
-1. Se ainda não existir, crie `.env` copiando `.env.example`. Se já existir,
-   mantenha suas chaves e acrescente as variáveis `POSTGRES_*` do exemplo.
-2. Defina `POSTGRES_PASSWORD` no `.env`. Configure `TELEGRAM_BOT_TOKEN` para
-   habilitar o envio de alertas.
-3. Na raiz do projeto, execute:
+**Controle de Documentos Notificando (`doc-deadline-notifier`)**: aplicação full-stack para cadastro de documentos e disparo automático de lembretes de vencimento no Telegram. Interface construída com **TanStack Query** para cache reativo e mutações otimistas, conectada a uma API Node.js e rotinas agendadas.
 
-   ```sh
-   docker compose up --build
-   ```
+🌐 **Acesse em produção:** [doc-deadline-frontend.onrender.com](https://doc-deadline-frontend.onrender.com/)
 
-Abra <http://localhost:5173>. O backend usa a rede host do Linux para acessar a
-API do Telegram e fica limitado a `127.0.0.1:3001`; o PostgreSQL também fica
-acessível apenas localmente em `127.0.0.1:5433`. O banco é inicializado com
-`sql/init.sql` e persiste os dados no volume `postgres_data`. O backend não
-envia alertas ao iniciar; use o botão manual ou o agendamento diário das 8h.
-O LocalStack disponibiliza a API local da AWS em <http://localhost:4566> para
-executar a Lambda; o serviço usa o Docker socket para criar os containers de
-execução da função. O Compose empacota e implanta `deadline-check`
-automaticamente e cria a regra EventBridge diária às 08:00 (horário de
-Fortaleza). A função conecta ao PostgreSQL pelo serviço `db`.
+---
 
-Para verificar a implantação e executar manualmente:
+## O que tem dentro
+
+- **Painel de Documentos**: listagem e cadastro com sincronização em tempo real e gerenciamento de cache via **TanStack Query**.
+- **Alertas Inteligentes**: verificação diária automática às **08:00** (horário de Fortaleza) para documentos que vencem entre hoje e os próximos **3 dias**.
+- **Documentos Isentos**: holerites, cartões de ponto e relatórios fiscais são armazenados sem prazo e não geram notificações.
+- **Disparo Sob Demanda**: botão na interface e rota dedicada para forçar a checagem de prazos manualmente.
+- **Arquitetura Híbrida**: roda localmente com Docker Compose + LocalStack (AWS Lambda e EventBridge) ou em nuvem via Render e Supabase.
+
+---
+
+## Executar localmente
+
+Requer **Docker** e **Docker Compose** instalados.
 
 ```sh
-docker compose exec localstack awslocal lambda list-functions \
-  --query 'Functions[].{Name:FunctionName,Runtime:Runtime,Handler:Handler}' \
-  --output table
-docker compose exec localstack awslocal events list-rules
+git clone https://github.com/atanaelcardoso/doc-deadline-notifier && cd doc-deadline-notifier
+cp .env.example .env
+# Preencha POSTGRES_PASSWORD e TELEGRAM_BOT_TOKEN no arquivo .env
+docker compose up --build
+```
+
+Após subir os containers:
+- **Frontend**: `http://localhost:5173`
+- **Backend**: `http://127.0.0.1:3001`
+- **PostgreSQL**: `127.0.0.1:5433` (inicializado via `sql/init.sql`)
+- **LocalStack**: `http://localhost:4566` (implanta a função Lambda e a regra do EventBridge)
+
+> O servidor não envia mensagens ao iniciar; utilize o botão manual na tela ou invoque a Lambda pelo terminal.
+
+---
+
+## Comandos úteis
+
+### Invocar a Lambda manualmente no LocalStack
+
+```sh
 docker compose exec localstack awslocal lambda invoke \
   --function-name deadline-check \
   --payload '{}' /tmp/deadline-result.json
+
 docker compose exec localstack cat /tmp/deadline-result.json
 ```
 
-Uma resposta com `statusCode: 200` e `failed: 0` indica execução sem falhas.
-A função usa os mesmos documentos e credenciais do Telegram do Compose;
-invocá-la manualmente pode enviar mensagens reais se houver vencimentos
-elegíveis.
-
-Para bancos existentes, aplique uma vez a migração de prazos opcionais com o
-serviço `db` ligado:
+### Aplicar migração de prazos opcionais (bancos existentes)
 
 ```sh
-docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < sql/002_optional_alert_fields.sql
+docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "\(POSTGRES_USER" -d "\)POSTGRES_DB"' < sql/002_optional_alert_fields.sql
 ```
 
-Holerites, cartões de ponto e relatórios fiscais são salvos sem vencimento e
-nunca geram alertas. Os demais tipos só notificam quando há uma data entre
-hoje e os próximos três dias.
+### Encerrar ambiente
 
-Para parar os serviços, execute `docker compose down`. Os dados do banco são
-mantidos no volume; `docker compose down -v` também apaga esse volume.
+```sh
+docker compose down      # preserva os dados no volume postgres_data
+docker compose down -v   # remove containers e apaga o banco local
+```
