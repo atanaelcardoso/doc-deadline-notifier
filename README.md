@@ -3,18 +3,15 @@
   </a>
 </p>
 
-<p align="center">
-  <img alt="React + TanStack Query" src="https://
-img.shields.io/badge/React%20%2B%20TanStack%20Query-20232A?style=for-the-badge&logo=react&logoColor=61DAFB">
-  <img alt="Node.js + Express" src="https://
-img.shields.io/badge/Node.js%20%2B%20Express-339933?style=for-the-badge&logo=nodedotjs&logoColor=white">
-  <img alt="PostgreSQL" src="https://
-img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white">
-  <img alt="Docker + LocalStack" src="https://
-img.shields.io/badge/Docker%20%2B%20LocalStack-2496ED?style=for-the-badge&logo=docker&logoColor=white">
-  <img alt="Telegram Bot" src="https://
-img.shields.io/badge/Telegram%20Bot-26A5E4?style=for-the-badge&logo=telegram&logoColor=white">
-</p>
+<div align="center">
+
+![React + TanStack Query](https://img.shields.io/badge/React-TanStackQuery-3776AB?logo=React&logoColor=white)
+![Node.js + Express](https://img.shields.io/badge/Node.js-Express-3776AB?logo=Node.js&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-3776AB?logo=PostgreSQL&logoColor=white)
+![Docker + LocalStack](https://img.shields.io/badge/Docker-LocalStack-3776AB?logo=Docker&logoColor=white)
+![Telegram Bot](https://img.shields.io/badge/Telegram-Bot-3776AB?logo=Telegram&logoColor=white)
+
+</div>
 
 **Controle de Documentos Notificando (`doc-deadline-notifier`)**: aplicação full-stack para cadastro de documentos e disparo automático de lembretes de vencimento no Telegram. Interface construída com **TanStack Query** para cache reativo e mutações otimistas, conectada a uma API Node.js e rotinas agendadas.
 
